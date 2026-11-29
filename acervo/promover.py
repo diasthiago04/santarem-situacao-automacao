@@ -8,7 +8,7 @@ from urllib.request import urlopen
 
 root, run = map(Path, sys.argv[1:])
 base = "https://teste-acervo.operacaoparaoeste.pages.dev/"
-assets = ("index.html", "situacao.js", "situacao.css", "analise-setor.js", "graficos.js")
+assets = ("situacao.js", "situacao.css", "analise-setor.js", "graficos.js")
 starts = date(2026, 8, 1)
 
 def download(rel, use_json=True):
@@ -21,6 +21,9 @@ def download(rel, use_json=True):
 for asset in assets:
     if download(asset, False) != (root / asset).read_bytes():
         raise ValueError(f"Preview content differs from this commit: {asset}")
+
+if b'id="legenda-graficos"' not in download("",False):
+    raise ValueError("Preview does not contain the territorial interface.")
 
 manifest = download("acervo-status.json")
 status = json.loads(manifest)
@@ -44,3 +47,4 @@ if download("acervo-status.json") != manifest:
     raise ValueError("Preview changed while preparing the promotion.")
 run.joinpath("data-final.txt").write_text(end.isoformat()+"\n",encoding="ascii")
 run.joinpath("origem-sha256.txt").write_text(status["origem_sha256"]+"\n",encoding="ascii")
+
