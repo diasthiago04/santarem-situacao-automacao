@@ -81,7 +81,10 @@ zonas <- c(list(resto),rev(zonas))
 cortar <- function(g,z) {
   j <- which(geos::geos_prepared_intersects(z,g))
   if(!length(j)) return(list(i=integer(),g=g[j]))
-  p <- geos::geos_intersection(z,g[j])
+  p <- g[j]
+  # Preserve geometries already entirely in the zone and overlay only the edge.
+  borda <- which(!geos::geos_prepared_contains(z,p))
+  if(length(borda)) p[borda] <- geos::geos_intersection(z,p[borda])
   ok <- which(geos::geos_area(p)>1e-4)
   list(i=j[ok],g=p[ok])
 }
@@ -133,8 +136,3 @@ for(i in seq_along(dias)) {
   if(i%%10==0) message("Exportado dia ",i)
 }
 grav(stats,"eventos-diarios.json")
-
-
-
-
-
