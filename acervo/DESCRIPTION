@@ -1,0 +1,7 @@
+Package: santaremAcervo
+Title: Reconstrucao Diaria do Acervo de Santarem
+Version: 0.1.0
+Description: Dependencias do processamento espacial do painel operacional.
+License: GPL-3
+Encoding: UTF-8
+Imports: data.table, geos, jsonlite, Rcpp, sf
