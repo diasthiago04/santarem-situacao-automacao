@@ -1,0 +1,43 @@
+name: Atualizar painel de Santarém
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+concurrency:
+  group: painel-situacao-santarem
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  coleta:
+    if: vars.KV_NAMESPACE_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar GDAL e dados locais
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gdal python3-numpy
+          /usr/bin/python3 -m zipfile -e dados-coleta.zip .
+      - name: Recuperar última versão
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?}" "${CLOUDFLARE_API_TOKEN:?}" "${KV_NAMESPACE_ID:?}"
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/santarem%3Asnapshot"
+          status=$(curl -sS --max-time 30 -o anterior.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url")
+          case "$status" in
+            200) ;;
+            404) cp public/snapshot.json anterior.json ;;
+            *) echo "Leitura KV falhou (HTTP $status)"; exit 1 ;;
+          esac
+      - name: Consultar e validar fontes
+        run: /usr/bin/python3 coletar.py --anterior anterior.json --saida snapshot.json
+      - name: Publicar atualização
+        run: |
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/santarem%3Asnapshot"
+          curl -fsS --max-time 45 -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @snapshot.json "$url" -o resultado.json
+          /usr/bin/python3 -c 'import json; assert json.load(open("resultado.json"))["success"]'
