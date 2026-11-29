@@ -5,7 +5,7 @@ on:
       destino:
         description: "Validar, publicar em teste ou publicar em produção"
         type: choice
-        options: [validar, teste, producao]
+        options: [validar, teste, producao, promover]
         default: validar
   schedule:
     - cron: '43 14 * * *'
@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   reconstruir:
-    if: github.event_name == 'workflow_dispatch' || vars.PAGES_ACERVO_ATIVO == '1'
+    if: (github.event_name == 'workflow_dispatch' && inputs.destino != 'promover') || (github.event_name == 'schedule' && vars.PAGES_ACERVO_ATIVO == '1')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -89,3 +89,33 @@ jobs:
 
 
 
+
+  promover:
+    if: github.event_name == 'workflow_dispatch' && inputs.destino == 'promover'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recuperar os arquivos da prévia validada
+        run: |
+          mkdir -p .publicacao .acervo-run
+          unzip -q acervo/site-base.zip -d .publicacao
+          cp territorial-site/* .publicacao/
+          python3 acervo/promover.py .publicacao .acervo-run
+          python3 acervo/validar.py .publicacao "$(cat .acervo-run/data-final.txt)" .acervo-run/origem-sha256.txt
+      - name: Publicar no Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          command: pages deploy .publicacao --project-name=operacaoparaoeste --branch=main
+      - name: Verificar as séries em produção
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 15 "https://operacaoparaoeste.pages.dev/eventos-diarios.json?run=$GITHUB_RUN_ID" -o .acervo-run/online.json &&
+               cmp -s .publicacao/eventos-diarios.json .acervo-run/online.json; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
