@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de situação do fogo · Santarém/PA</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="situacao.css">
+<script defer src="leaflet.js"></script><script defer src="camadas.js"></script>
+<script defer src="relevo-config.js"></script><script defer src="brasil.js"></script><script defer src="territorios.js"></script>
+<script defer src="vendor/shp.js"></script><script defer src="vendor/poligonos.js"></script><script defer src="vendor/proj4.js"></script>
+<script defer src="geo.js"></script><script defer src="setores.js"></script><script defer src="meteo.js"></script><script defer src="graficos.js"></script><script defer src="situacao.js"></script>
+</head>
+<body>
+<header><div class="largura cabecalho">
+<div><h1>Painel de situação do fogo</h1><p>Santarém/PA · Raio de 300 km limitado ao Pará</p></div>
+<img src="marca-institucional.png" alt="ICMBio, Ministério do Meio Ambiente e Mudança do Clima, Governo do Brasil">
+</div></header>
+<main class="largura">
+<nav aria-label="Visões do painel"><button id="modo-atual" class="ativo" aria-pressed="true">Situação atual</button><button id="modo-evolucao" aria-pressed="false">Evolução desde agosto</button><button id="abrir-metodos" aria-expanded="false" aria-controls="metodos">Métodos</button></nav>
+<section class="cartao resumo" aria-label="Resumo das detecções">
+<div><strong id="total">—</strong><span id="periodo-total">focos no recorte · 24 h</span></div>
+<div><strong id="area-selecao">—</strong><span>km² na seleção</span></div>
+<div><strong id="ultima">—</strong><span>última detecção nesta seleção</span></div>
+<div><strong id="atualizado">—</strong><span>última coleta bem-sucedida</span></div>
+</section>
+<p id="status" class="estado" role="status">Carregando os dados do painel…</p>
+<section class="cartao painel" aria-label="Mapa de situação">
+<div class="controles">
+<label>Janela de focos<select id="janela"><option value="6">Últimas 6 h</option><option value="24" selected>Últimas 24 h</option><option value="72">Últimas 72 h</option></select></label>
+<label>Área de análise<select id="setor"><option value="">Toda a área</option></select></label><label class="upload">Adicionar setores <input id="upload" type="file" accept=".zip,.kml"></label><button id="limpar-setores" type="button" hidden>Remover setores locais</button>
+<label>Território<select id="classe"><option value="">Todas as classes</option><option value="0">Demais áreas</option><option value="1">UC federal</option><option value="2">Terra indígena</option><option value="3">UC e TI</option></select></label>
+<label>Camada de fundo<select id="fundo"><option value="">Relevo sombreado</option><option value="risco">Risco de fogo (INPE)</option><optgroup label="Previsão horária"><option value="0">Chuva</option><option value="1">Umidade relativa</option><option value="2">Temperatura</option><option value="3">Vento</option><option value="5">Rajadas</option></optgroup><optgroup label="Condições recentes"><option value="chuva24">Chuva acumulada · 24 h</option><option value="chuva7">Chuva acumulada · 7 dias</option></optgroup></select></label>
+<label id="risco-controle" hidden>Validade do risco<select id="validade"><option value="observado">Último observado</option><option value="t0">Previsão para hoje</option><option value="t1">Previsão +1 dia</option><option value="t2">Previsão +2 dias</option><option value="t3">Previsão +3 dias</option></select></label>
+<label id="escala-controle" hidden>Agregação<select id="escala-tempo"><option value="hora">Horária</option><option value="dia">Diária</option></select></label><label id="tempo-controle" hidden>Validade da previsão<select id="hora"></select></label>
+<button id="voltar" type="button">Voltar para toda a área</button>
+</div>
+<p id="setor-status" role="status" class="estado"></p>
+<div id="linha-do-tempo" class="timeline" hidden><button id="play" type="button">Reproduzir</button><button id="dia-anterior" type="button" aria-label="Dia anterior">‹</button><button id="dia-seguinte" type="button" aria-label="Dia seguinte">›</button><label for="dia"><time id="data-dia"></time></label><input id="dia" type="range" min="0" value="0" aria-label="Dia da evolução"></div>
+<div id="mapa" aria-label="Mapa interativo dos focos de calor, territórios e meteorologia"></div>
+<div id="legenda" class="legenda" aria-live="polite"></div>
+<p id="camada-status" class="estado"></p>
+</section>
+<p id="series-status" class="estado" role="status"></p>
+<div id="legenda-graficos" class="legenda grafico-territorios" aria-label="Séries dos gráficos"></div><div class="graficos">
+<section class="cartao detalhe"><h2>Focos de calor</h2><p>Detecções por dia</p><svg id="grafico-focos" viewBox="0 0 380 156" role="img" aria-label="Detecções diárias"></svg><strong class="destaque" id="valor-focos"></strong><div id="valores-focos" class="legenda grafico-territorios"></div></section>
+<section class="cartao detalhe"><h2>Eventos acumulados</h2><p>Eventos distintos desde agosto</p><svg id="grafico-eventos" viewBox="0 0 380 156" role="img" aria-label="Número de eventos acumulados"></svg><strong class="destaque" id="valor-eventos"></strong><div id="valores-eventos" class="legenda grafico-territorios"></div></section>
+<section class="cartao detalhe"><h2>Área de influência acumulada</h2><p>União dos polígonos em km²</p><svg id="grafico-area" viewBox="0 0 380 156" role="img" aria-label="Área de influência acumulada"></svg><strong class="destaque" id="valor-area"></strong><div id="valores-area" class="legenda grafico-territorios"></div></section>
+</div>
+<section class="cartao detalhe" id="consulta"><h2>Condições no ponto</h2><p id="ponto">Clique no mapa ou em um foco para consultar a previsão e a chuva recente.</p><dl id="condicoes"></dl></section>
+<section class="cartao detalhe" id="metodos" hidden tabindex="-1">
+<h2>Métodos</h2>
+<h3>Recorte e setores</h3>
+<p>A área de análise corresponde ao raio de 300 km a partir de Santarém, limitado ao Pará. Estados, UCs federais e terras indígenas aparecem no Brasil inteiro para contextualização. As demais camadas são recortadas à área de análise.</p>
+<p>Os setores são polígonos importados de um shapefile em ZIP com campo <strong>Nome</strong> ou de um KML com esse campo ou o nome do marcador. O navegador recorta os setores à área de análise e reúne feições com o mesmo nome. Os arquivos e os setores processados ficam no dispositivo. A seleção de todos os setores importados dissolve suas sobreposições.</p>
+<h3>Focos de calor e eventos</h3>
+<p>Focos são detecções de satélite do Programa Queimadas/INPE. Um incêndio pode ser observado mais de uma vez. Na análise por setor, o centro da detecção determina sua inclusão. Os dias usam o horário de Santarém. Os lotes recentes podem receber complementos.</p>
+<p>Os eventos seguem uma metodologia adaptada do Painel do Fogo/CENSIPAM, com focos do Programa Queimadas/INPE. Foram usados cinco sensores. Cada detecção gera um círculo de 400 m. Círculos que se tocam e cujas detecções ocorreram com até 120 horas de intervalo podem integrar o mesmo evento. O grupo entra na série ao atingir 1 km² de área dissolvida. A associação considera também os focos na faixa de 20 km ao redor do círculo de estudo para preservar conexões próximas à borda. O cálculo final usa somente o recorte do painel.</p>
+<p>Quando uma detecção posterior conecta dois grupos, a reconstrução atribui a eles a mesma identidade nas datas anteriores. A série é retrospectiva. Cada evento é contado uma vez desde o primeiro dia em que há área dele dentro da seleção. Um mesmo evento pode atingir mais de um setor. O quadro de toda a área e a união de setores contam cada ID uma única vez. Os focos entram em uma única classe conforme a posição do ponto. Cada evento pode aparecer uma vez em cada classe que seu perímetro atinge, mas só uma vez no total. A área acumulada dissolve as sobreposições entre eventos e dias e recorta o resultado em quatro classes exclusivas, cujas áreas somam o total. As áreas dos setores são calculadas em projeção equivalente Lambert azimutal. A área de influência é uma estimativa geométrica baseada nas detecções.</p>
+<p>No mapa de evolução, o amarelo indica área de influência acrescentada no dia, e o cinza indica área de dias anteriores. Os pontos representam os focos do dia. A data de corte dos eventos consta junto aos gráficos. A reconstrução é executada diariamente com CSVs diários completos. Os focos recentes são atualizados separadamente.</p>
+<h3>Previsão, condições recentes e risco</h3>
+<p>A apresentação contínua usa interpolação bilinear dos valores da grade de 0,5° amostrada no Open-Meteo. Nas bordas, usa os nós disponíveis da célula com pesos renormalizados. A interpolação suaviza a visualização e mantém a resolução efetiva do modelo. A chuva recente também vem da série do modelo. Na previsão diária, a chuva é somada, a temperatura e a umidade são médias, o vento resulta da média das componentes e as rajadas usam a velocidade máxima. Dias parciais informam a quantidade de horas disponíveis. O painel indica a validade da previsão e do risco de fogo do INPE.</p>
+<p>As setas mostram para onde o vento a 10 m sopra, a partir da interpolação de suas componentes. A direção numérica indica de onde vem. Na camada de rajadas, a cor representa a velocidade da rajada e as setas representam a direção do vento.</p>
+<p><a href="https://www.terrabrasilis.dpi.inpe.br/queimadas/portal/pages/secao_downloads/dados-abertos/index.html">Programa Queimadas/INPE</a> · <a href="https://open-meteo.com/en/docs">Open-Meteo</a></p>
+</section>
+</main>
+<footer class="largura">Desenvolvido por: Divisão de Monitoramento Geoespacial (DGEO/CGPRO/DIMAN/ICMBio)</footer>
+</body>
+</html>
+
+
+
+

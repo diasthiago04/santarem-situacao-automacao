@@ -14,6 +14,7 @@ events = read("eventos-diarios.json")
 assert [row["dia"] for row in events] == days
 assert read("focos-dias.json") == days
 counts = read("focos-contagens.json")
+focus_classes = read("focos-classes.json")
 ids = set()
 last_area = 0
 for row in events:
@@ -21,6 +22,11 @@ for row in events:
     data = read(f"evolucao/{day}.json")
     assert (root / f"perimetros/{day}.json").is_file()
     assert len(read(f"focos/{day}.json")) == counts[day]
+    assert sum(focus_classes[day]) == counts[day]
+    assert all(0 <= group["c"] <= 3 for group in data["eventos"])
+    assert len(data["novo"]) == 4
+    assert abs(sum(row["areaClasse"]) - row["area"]) < 0.001
+    assert all(0 <= n <= row["eventos"] for n in row["eventosClasse"])
     ids.update(group["id"] for group in data["eventos"])
     assert row["eventos"] == len(ids)
     assert math.isfinite(row["area"]) and row["area"] >= last_area - 1e-7
@@ -32,3 +38,4 @@ status = {"ate": end.isoformat(), "dias": len(days), "eventos": len(ids),
           "area_km2": last_area, "origem_sha256": digest.read_text().strip()}
 (root / "acervo-status.json").write_text(json.dumps(status) + "\n", encoding="utf-8")
 print(json.dumps(status))
+

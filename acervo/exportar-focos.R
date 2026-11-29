@@ -18,16 +18,26 @@ todos[,t:=as.numeric(as.POSIXct(data_hora_gmt,tz="UTC"))]
 todos[,dia:=format(as.POSIXct(t,origin="1970-01-01"),tz="America/Belem",format="%Y-%m-%d")]
 todos[,':='(lat=round(lat,5),lon=round(lon,5))]
 todos <- unique(todos[!is.na(dia)&dia>="2026-08-01"],by=c("t","lat","lon","satelite"))
+stopifnot(length(a)>=6)
+z <- st_read(a[6],quiet=TRUE)
+z <- st_geometry(st_make_valid(st_transform(z[match(paste0("zona",1:3),z$tipo),],4326)))
+g <- geos::as_geos_geometry(st_set_crs(z,NA))
+p <- geos::geos_make_point(todos$lon,todos$lat)
+todos[,classe:=0L]
+for(i in 1:3) todos[which(geos::geos_prepared_intersects(g[i],p)),classe:=i]
 fim <- if(length(a)>=4)as.Date(a[4]) else as.Date(max(todos$dia))
 dias <- seq(as.Date("2026-08-01"),fim,by="day")
 contagens <- setNames(lapply(as.character(dias),function(d) todos[dia==d,.N]),as.character(dias))
 jsonlite::write_json(contagens,file.path(a[2],"focos-contagens.json"),auto_unbox=TRUE)
+classes <- setNames(lapply(as.character(dias),function(d) tabulate(todos[dia==d,classe]+1L,nbins=4L)),as.character(dias))
+jsonlite::write_json(classes,file.path(a[2],"focos-classes.json"),auto_unbox=TRUE)
 for(d in as.character(dias)){
   x <- todos[dia==d]
-  linhas <- Map(function(t,y,x,s) list(t,y,x,s),x$t,x$lat,x$lon,x$satelite)
+  linhas <- Map(function(t,y,x,s,c) list(t,y,x,s,c),x$t,x$lat,x$lon,x$satelite,x$classe)
   jsonlite::write_json(linhas,file.path(a[2],"focos",paste0(d,".json")),auto_unbox=TRUE,digits=8)
 }
 jsonlite::write_json(as.character(dias),file.path(a[2],"focos-dias.json"))
 print(todos[,.N])
+
 
 

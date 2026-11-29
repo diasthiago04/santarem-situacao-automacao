@@ -66,7 +66,25 @@ positivo <- function(z, g) {
 loc <- ok[positivo(recorte, gb[ok])]
 stopifnot(length(loc) > 0)
 message(length(loc), " buffers com área no recorte")
-mosaico <- geos::as_geos_geometry(st_make_grid(recorte, cellsize = 50000))
+stopifnot(length(args)>=6)
+limites <- st_read(args[6],quiet=TRUE)
+limites <- st_geometry(st_make_valid(st_transform(limites[match(paste0("zona",0:3),limites$tipo),],crs)))
+protegidas <- lapply(2:4,function(k) geos::as_geos_geometry(limites[k]))
+# Prioridade para a intersecao e complemento exato no recorte.
+zonas <- rev(protegidas)
+resto <- geos::as_geos_geometry(recorte)
+for(k in seq_along(zonas)) {
+  zonas[[k]] <- geos::geos_intersection(resto,zonas[[k]])
+  resto <- geos::geos_difference(resto,zonas[[k]])
+}
+zonas <- c(list(resto),rev(zonas))
+cortar <- function(g,z) {
+  j <- which(geos::geos_prepared_intersects(z,g))
+  if(!length(j)) return(list(i=integer(),g=g[j]))
+  p <- geos::geos_intersection(z,g[j])
+  ok <- which(geos::geos_area(p)>1e-4)
+  list(i=j[ok],g=p[ok])
+}
 g_recorte <- geos::as_geos_geometry(recorte)
 poligonos <- function(g) {
   p <- suppressWarnings(st_collection_extract(st_as_sfc(g, crs=crs), "POLYGON"))
@@ -78,28 +96,44 @@ vis <- focos$dia_visivel
 acum <- geos::as_geos_geometry(vazio)
 ids <- integer()
 stats <- vector("list",length(dias))
+ids_classe <- rep(list(integer()),4)
+area_classe <- numeric(4)
 dir.create(file.path(out,"perimetros"),showWarnings=FALSE)
 for(i in seq_along(dias)) {
   j <- loc[which(vis[loc]==dias[i])]
   k <- sort(unique(focos$evento[j]))
   novos <- list()
   grupos <- list()
+  novos_classe <- rep(list(list()),4)
   if(length(j)) {
     o <- order(focos$evento[j])
     geom <- geos::geos_unary_union(geos::geos_make_collection(gb[j[o]], feature_id=match(focos$evento[j[o]],k)))
     geom <- geos::geos_intersection(g_recorte,geom)
-    grupos <- Map(function(id,g) list(id=id,p=poligonos(g)), k, lapply(seq_along(geom),function(a) geom[a]))
     hoje <- geos::geos_unary_union(geos::geos_make_collection(geom))
-    novos <- poligonos(geos::geos_difference(hoje,acum))
+    incremento <- geos::geos_difference(hoje,acum)
+    novos <- poligonos(incremento)
+    for(c in seq_along(zonas)) {
+      z <- zonas[[c]]
+      f <- cortar(geom,z)
+      ids_classe[[c]] <- union(ids_classe[[c]],k[f$i])
+      grupos <- c(grupos,Map(function(id,g) list(id=id,c=c-1L,p=poligonos(g)),k[f$i],
+        lapply(seq_along(f$g),function(a) f$g[a])))
+      inc <- cortar(incremento,z)$g
+      if(length(inc)) {
+        novos_classe[[c]] <- poligonos(inc)
+        area_classe[c] <- area_classe[c]+sum(geos::geos_area(inc))/1e6
+      }
+    }
     acum <- geos::geos_union(acum,hoje)
     ids <- union(ids,k)
   }
-  grav(list(eventos=grupos,novo=novos),sprintf("evolucao/%s.json",dias[i]))
+  grav(list(eventos=grupos,novo=novos_classe),sprintf("evolucao/%s.json",dias[i]))
   grav(novos,sprintf("perimetros/%s.json",dias[i]))
-  stats[[i]] <- list(dia=as.character(dias[i]),eventos=length(ids),area=geos::geos_area(acum)/1e6)
+  stats[[i]] <- list(dia=as.character(dias[i]),eventos=length(ids),area=geos::geos_area(acum)/1e6,eventosClasse=lengths(ids_classe),areaClasse=area_classe)
   if(i%%10==0) message("Exportado dia ",i)
 }
 grav(stats,"eventos-diarios.json")
+
 
 
 

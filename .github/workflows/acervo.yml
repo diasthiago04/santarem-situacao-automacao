@@ -44,12 +44,14 @@ jobs:
         run: |
           mkdir -p .publicacao .acervo-run/recorte
           unzip -q acervo/site-base.zip -d .publicacao
+          cp territorial-site/* .publicacao/
           unzip -q acervo/area_interesse_santarem_pa.zip -d .acervo-run/recorte
           shp="$(find .acervo-run/recorte -name '*.shp' -type f -print -quit)"
           test -n "$shp"
+          unzip -p dados-coleta.zip dados/recorte.geojson > .acervo-run/zonas.geojson
           fim="$(cat .acervo-run/data-final.txt)"
-          Rscript acervo/exportar-eventos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios
-          Rscript acervo/exportar-focos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios
+          Rscript acervo/exportar-eventos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios .acervo-run/zonas.geojson
+          Rscript acervo/exportar-focos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios .acervo-run/zonas.geojson
           python3 acervo/validar.py .publicacao "$fim" .acervo-run/origem-sha256.txt
       - name: Determinar destino
         id: destino
@@ -81,6 +83,9 @@ jobs:
           done
           echo "A data esperada ainda nao apareceu no dominio de producao." >&2
           exit 1
+
+
+
 
 
 

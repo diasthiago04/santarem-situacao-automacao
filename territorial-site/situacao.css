@@ -1,0 +1,27 @@
+:root{font:16px system-ui,sans-serif;color:#18362b;background:#edf3ee;--fraco:#51685c;--borda:#d9e4dc}
+*{box-sizing:border-box}body{margin:0}a{color:#19634a}header{background:white;border-bottom:4px solid #88b89c}.largura{width:min(1460px,calc(100% - 42px));margin:auto}.cabecalho{display:flex;justify-content:space-between;align-items:center;padding:24px 0;gap:20px}.cabecalho img{width:min(31%,390px)}h1{margin:0;font-size:clamp(1.65rem,4vw,2.65rem);letter-spacing:-.035em;line-height:1.06}p{color:var(--fraco);margin:.45rem 0}nav{display:flex;gap:.65rem;margin:20px 0 14px}nav a{padding:.55rem .8rem;text-decoration:none;border-radius:.5rem;border:1px solid var(--borda);background:white;font-weight:650}nav a.ativo{background:#174b38;color:white}.cartao{background:white;border:1px solid var(--borda);border-radius:14px}.resumo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px 18px}.resumo div{display:flex;flex-direction:column;gap:.15rem}.resumo strong{font-size:clamp(1rem,2vw,1.45rem);line-height:1.12}.resumo span,.estado,.legenda{font-size:.83rem;color:var(--fraco)}#status{margin:.6rem 0}.estado.alerta{color:#863b15}.painel{padding:12px}.controles{display:flex;align-items:end;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}label{font-size:.76rem;font-weight:700;display:grid;gap:4px;color:var(--fraco)}[hidden]{display:none!important}button,select{font:inherit;color:inherit;background:white;border:1px solid #bdcec3;border-radius:6px;padding:.44rem .56rem}button{cursor:pointer;font-size:.8rem}select{max-width:245px}#mapa{height:clamp(430px,61vh,720px);background:#e7eeea;border-radius:8px;position:relative}.legenda{display:flex;gap:.55rem 1rem;flex-wrap:wrap;margin-top:.6rem}.legenda span{display:inline-flex;gap:.3rem;align-items:center}.legenda i{width:.75em;height:.75em;border-radius:2px;display:inline-block}.seta{background:none;border:none;text-align:center;font-size:17px;font-weight:900;text-shadow:0 0 2px white}.colunas{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.detalhe{padding:14px 16px;margin-bottom:12px}.colunas .detalhe{margin:0}h2{font-size:1rem;margin:0 0 .5rem}.linha-mun{display:flex;justify-content:space-between;margin-bottom:.3rem;width:100%;font-size:.85rem;text-align:left;border-color:var(--borda)}.linha-mun:hover{background:#edf3ee}#ranking{max-height:230px;overflow:auto}dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;margin:10px 0 0;font-size:.88rem}dd{margin:0;font-variant-numeric:tabular-nums}#serie{width:100%;max-height:200px;display:block}footer{padding:10px 0 23px;font-size:.82rem;color:var(--fraco)}summary{cursor:pointer;font-weight:650}.aviso{font-size:.82rem}
+@media(max-width:720px){.largura{width:calc(100% - 22px)}.cabecalho{flex-direction:column;align-items:flex-start}.cabecalho img{width:min(75%,340px);align-self:flex-end}.resumo,.colunas{grid-template-columns:1fr 1fr}.colunas{grid-template-columns:1fr}select{max-width:165px}#mapa{height:53vh;min-height:365px}}
+[hidden]{display:none!important}
+nav button{font:inherit;cursor:pointer;background:white;color:#234a3d;border:1px solid #cad8ce;padding:.55rem .9rem;border-radius:.45rem}
+nav button.ativo{background:#225844;color:white;border-color:#225844;font-weight:700}
+#mapa{height:clamp(420px,67vh,850px);background:#eef1ea}
+.graficos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.graficos section{min-width:0}
+.graficos p{margin:.3rem 0;color:#53665d}
+.graficos svg{display:block;width:100%;height:auto;overflow:visible}
+.graficos svg text{font:11px system-ui;fill:#4a6156}
+.graficos svg .grid{stroke:#d8e3dc;stroke-width:1}
+.graficos .destaque{display:block;min-height:1.3rem;color:#234f3d}
+.timeline{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.65rem 1rem;background:#f2f6ef}
+.timeline input{flex:1;min-width:170px;accent-color:#267353}
+.timeline time{font-variant-numeric:tabular-nums}
+.upload{display:flex;align-items:flex-start;flex-direction:column}
+.upload input{max-width:180px;font-size:.77rem}
+#setor-status:empty,#camada-status:empty{display:none}
+#consulta,#metodos{margin:12px 0}
+#metodos h3{font-size:1rem;margin-top:1.15rem}
+.vetor-vento{background:transparent;border:0}
+@media(max-width:860px){.graficos{grid-template-columns:1fr 1fr}}
+@media(max-width:580px){.graficos{grid-template-columns:1fr}.timeline input{width:100%;flex-basis:100%}}
+.grafico-territorios{font-size:.79rem}
+.graficos .grafico-territorios{margin-top:.5rem;gap:.3rem .65rem}
