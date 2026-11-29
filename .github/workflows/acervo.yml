@@ -1,0 +1,86 @@
+name: Atualizar acervo diário de eventos
+on:
+  workflow_dispatch:
+    inputs:
+      destino:
+        description: "Validar, publicar em teste ou publicar em produção"
+        type: choice
+        options: [validar, teste, producao]
+        default: validar
+  schedule:
+    - cron: '43 14 * * *'
+concurrency:
+  group: santarem-acervo-pages
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  reconstruir:
+    if: github.event_name == 'workflow_dispatch' || vars.PAGES_ACERVO_ATIVO == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LC_ALL: C.UTF-8
+      TZ: America/Belem
+      PAGES_PROJECT: operacaoparaoeste
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: 'release'
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: acervo
+          install-pandoc: false
+      - uses: actions/cache@v4
+        with:
+          path: .inpe-cache
+          key: inpe-acervo-v1-${{ github.run_id }}
+          restore-keys: inpe-acervo-v1-
+      - name: Preparar os dados oficiais do INPE
+        run: python3 acervo/inpe.py --seed acervo/focos-base.csv.gz
+      - name: Reconstruir eventos e exportar séries
+        run: |
+          mkdir -p .publicacao .acervo-run/recorte
+          unzip -q acervo/site-base.zip -d .publicacao
+          unzip -q acervo/area_interesse_santarem_pa.zip -d .acervo-run/recorte
+          shp="$(find .acervo-run/recorte -name '*.shp' -type f -print -quit)"
+          test -n "$shp"
+          fim="$(cat .acervo-run/data-final.txt)"
+          Rscript acervo/exportar-eventos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios
+          Rscript acervo/exportar-focos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios
+          python3 acervo/validar.py .publicacao "$fim" .acervo-run/origem-sha256.txt
+      - name: Determinar destino
+        id: destino
+        env:
+          DESTINO: ${{ inputs.destino }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          case "${EVENTO}:${DESTINO}" in
+            schedule:*|workflow_dispatch:producao) echo 'branch=main' >> "$GITHUB_OUTPUT" ;;
+            workflow_dispatch:teste) echo 'branch=teste-acervo' >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Publicar no Cloudflare Pages
+        if: steps.destino.outputs.branch != ''
+        uses: cloudflare/wrangler-action@v4
+        with:
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          command: pages deploy .publicacao --project-name=${{ env.PAGES_PROJECT }} --branch=${{ steps.destino.outputs.branch }}
+      - name: Verificar produção
+        if: steps.destino.outputs.branch == 'main'
+        run: |
+          fim="$(cat .acervo-run/data-final.txt)"
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 15 "https://$PAGES_PROJECT.pages.dev/acervo-status.json?run=$GITHUB_RUN_ID" -o .acervo-run/online.json &&
+               python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["ate"] != sys.argv[2])' .acervo-run/online.json "$fim"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "A data esperada ainda nao apareceu no dominio de producao." >&2
+          exit 1
+
+
+
