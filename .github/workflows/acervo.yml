@@ -8,7 +8,7 @@ on:
         options: [validar, teste, producao, promover]
         default: validar
   schedule:
-    - cron: '43 14 * * *'
+    - cron: '44 14 * * *'
 concurrency:
   group: santarem-acervo-pages
   cancel-in-progress: false

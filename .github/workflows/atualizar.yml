@@ -2,7 +2,7 @@ name: Atualizar painel de Santarém
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7,17,27,37,47,57 * * * *'
+    - cron: '4,14,24,34,44,54 * * * *'
 concurrency:
   group: painel-situacao-santarem
   cancel-in-progress: false
