@@ -28,6 +28,15 @@ jobs:
           pasta="$RUNNER_TEMP/ensaio"
           .venv/bin/python acervo/exportar-causal.py acervo/focos-base.csv.gz "$pasta/diarios" "$pasta/captura" "$pasta/eventos"
           .venv/bin/python acervo/validar-causal.py "$pasta/eventos"
+          .venv/bin/python acervo/compactar-eventos-atuais.py "$pasta/eventos" "$pasta/atual.json.gz"
+          python3 acervo/publicar-analise-kv.py eventos "$pasta/atual.json.gz"
+      - name: Publicar eventos na homologação
+        if: github.ref == 'refs/heads/validacao/analises-na-nuvem' && vars.PUBLICAR_ANALISES_HOMOLOGACAO == '1'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+        run: python3 acervo/publicar-analise-kv.py eventos "$RUNNER_TEMP/ensaio/atual.json.gz" --publicar
   meteorologia:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -54,3 +63,11 @@ jobs:
           PY
           /usr/bin/python3 acervo/coletar-inpe-meteo.py "$pasta/cache" "$pasta/recorte.geojson" "$pasta/inpe.json"
           /usr/bin/python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["produtos"]; assert p.get("observado") and p.get("RF0"); print(len(p),"produtos")' "$pasta/inpe.json"
+          python3 acervo/publicar-analise-kv.py inpe "$pasta/inpe.json"
+      - name: Publicar inpe na homologação
+        if: github.ref == 'refs/heads/validacao/analises-na-nuvem' && vars.PUBLICAR_ANALISES_HOMOLOGACAO == '1'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+        run: python3 acervo/publicar-analise-kv.py inpe "$RUNNER_TEMP/meteo/inpe.json" --publicar
