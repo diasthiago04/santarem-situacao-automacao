@@ -2,7 +2,7 @@ name: Validar análises na nuvem
 on:
   push:
     branches: [validacao/analises-na-nuvem]
-    paths: ['.github/workflows/validar-analises-nuvem.yml', 'acervo/**']
+    paths: ['.github/workflows/validar-analises-nuvem.yml']
   workflow_dispatch:
 permissions:
   contents: read
