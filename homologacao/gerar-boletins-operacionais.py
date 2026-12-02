@@ -86,13 +86,14 @@ def publish_current(archive):
         staged.replace(target)
 
 
-def run(auto_now, offline=False):
+def run(auto_now, offline=False, only_daily=False):
     day = auto_now.date()
     midnight = datetime.combine(day, datetime.min.time(), TZ)
     yesterday = day-timedelta(days=1)
     due = [(yesterday,(0,24),midnight+timedelta(minutes=11))]
-    for hour in (12,18):
-        due.append((day,(hour-6,hour),midnight+timedelta(hours=hour,minutes=11)))
+    if not only_daily:
+        for hour in (12,18):
+            due.append((day,(hour-6,hour),midnight+timedelta(hours=hour,minutes=11)))
     jobs = []
     for report_day, hours, scheduled in due:
         suffix = "diario" if hours == (0,24) else f"6h-{hours[1]:02d}00"
@@ -165,7 +166,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reproduzir", type=datetime.fromisoformat,
                         help="Reprocessa um horário passado com arquivos locais, sem alterar o quadro atual.")
+    parser.add_argument("--somente-diario", action="store_true")
     args = parser.parse_args()
     if args.reproduzir and (args.reproduzir.tzinfo is None or not os.environ.get("PAINEL_DADOS")):
         parser.error("--reproduzir exige horário com fuso e um diretório PAINEL_DADOS explícito")
-    run(args.reproduzir.astimezone(TZ) if args.reproduzir else datetime.now(TZ), bool(args.reproduzir))
+    run(args.reproduzir.astimezone(TZ) if args.reproduzir else datetime.now(TZ),
+        offline=bool(args.reproduzir), only_daily=args.somente_diario)
