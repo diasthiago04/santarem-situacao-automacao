@@ -17,12 +17,13 @@ jobs:
     env:
       TZ: America/Belem
       MPLBACKEND: Agg
-      PAINEL_DADOS: ${{ runner.temp }}/boletins
     steps:
       - uses: actions/checkout@v4
-      - name: Identificar o dia UTC do cache de focos públicos
+      - name: Preparar diretório temporário e cache de focos públicos
         id: dia
-        run: echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "PAINEL_DADOS=$RUNNER_TEMP/boletins" >> "$GITHUB_ENV"
+          echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: ${{ env.PAINEL_DADOS }}/diarios-etapa2
