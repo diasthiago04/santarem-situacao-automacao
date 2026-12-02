@@ -96,10 +96,12 @@ def run(auto_now, offline=False, only_daily=False):
         for hour in (12,18):
             due.append((day,(hour-6,hour),midnight+timedelta(hours=hour,minutes=11)))
     jobs = []
+    marker = LOCAL / "boletins-ja-publicados.json"
+    published = set(json.loads(marker.read_text(encoding="utf-8"))) if marker.is_file() else set()
     for report_day, hours, scheduled in due:
         suffix = "diario" if hours == (0,24) else f"6h-{hours[1]:02d}00"
         name = f"{report_day}-{suffix}.zip"
-        if auto_now >= scheduled and not (PUBLIC/name).is_file():
+        if auto_now >= scheduled and name not in published and not (PUBLIC/name).is_file():
             jobs.append((report_day,hours,scheduled-timedelta(minutes=11),name))
     if not jobs:
         return

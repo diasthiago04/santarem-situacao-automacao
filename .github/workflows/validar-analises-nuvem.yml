@@ -45,23 +45,12 @@ jobs:
           ler_kv 'homologacao%3Aboletins%3Ainsumos' "$RUNNER_TEMP/insumos.zip"
           unzip -q "$RUNNER_TEMP/insumos.zip" -d "$PAINEL_DADOS"
           ler_kv 'homologacao%3Aanalises%3Ainpe' "$PAINEL_DADOS/homologacao-assets/meteorologia/inpe.json"
+          .venv/bin/python homologacao/publicar-boletins-kv.py existentes "$PAINEL_DADOS"
       - name: Gerar e verificar os boletins
-        run: |
-          .venv/bin/python -B homologacao/gerar-boletins-operacionais.py --somente-diario
-          .venv/bin/python - <<'PY'
-          import os
-          from pathlib import Path
-          from zipfile import ZipFile
-          root = Path(os.environ["PAINEL_DADOS"]) / "boletins-publicaveis"
-          packages = sorted(root.glob("*.zip"))
-          if not packages:
-              raise SystemExit("Sem boletim gerado. Consulte a cobertura INPE e os horários de corte.")
-          for package in packages:
-              with ZipFile(package) as zipped:
-                  name = package.with_suffix(".html").name
-                  if zipped.namelist() != [name] or zipped.testzip():
-                      raise ValueError("Pacote de boletim inválido.")
-                  if "Operação Pará Oeste" not in zipped.read(name).decode("utf-8"):
-                      raise ValueError("HTML do boletim incompleto.")
-              print(f"{package.name}: {package.stat().st_size} bytes, ZIP verificado.")
-          PY
+        run: .venv/bin/python -B homologacao/gerar-boletins-operacionais.py
+      - name: Publicar os ZIPs verificados no KV de homologação
+        env:
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_NAMESPACE: ${{ vars.KV_NAMESPACE_ID }}
+        run: .venv/bin/python homologacao/publicar-boletins-kv.py publicar "$PAINEL_DADOS"
