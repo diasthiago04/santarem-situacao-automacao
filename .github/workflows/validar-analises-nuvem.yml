@@ -41,6 +41,16 @@ jobs:
         run: |
           pasta="$RUNNER_TEMP/meteo"
           mkdir -p "$pasta"
-          unzip -p dados-coleta.zip dados/recorte.geojson > "$pasta/recorte.geojson"
+          /usr/bin/python3 - "$pasta/recorte.geojson" <<'PY'
+          import base64, json, re, sys, zlib
+          from pathlib import Path
+          from zipfile import ZipFile
+          with ZipFile("acervo/site-base.zip") as z:
+              camadas = z.read("camadas.js").decode("utf-8")
+          embedded = re.search(r'CAMADAS_FOGO\s*=\s*"([^"]+)"', camadas)[1]
+          features = json.loads(zlib.decompress(base64.b64decode(embedded)))["features"]
+          recorte = next(f for f in features if f["properties"]["tipo"] == "recorte")
+          Path(sys.argv[1]).write_text(json.dumps({"type": "FeatureCollection", "features": [recorte]}), encoding="utf-8")
+          PY
           /usr/bin/python3 acervo/coletar-inpe-meteo.py "$pasta/cache" "$pasta/recorte.geojson" "$pasta/inpe.json"
           /usr/bin/python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["produtos"]; assert p.get("observado") and p.get("RF0"); print(len(p),"produtos")' "$pasta/inpe.json"
