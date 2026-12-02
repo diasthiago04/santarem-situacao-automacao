@@ -15,13 +15,24 @@ LIMIT = 25 * 1024 * 1024
 def metadata(kind, path):
     if not 0 < path.stat().st_size <= LIMIT:
         raise ValueError("Arquivo fora do limite gratuito por chave do Workers KV.")
-    compressed = kind == "eventos"
+    compressed = kind in {"eventos", "gwis"}
     raw = path.read_bytes()
     doc = json.loads(gzip.decompress(raw) if compressed else raw)
-    if compressed:
+    if kind == "eventos":
         if not all(isinstance(doc.get(key),list) for key in ("anteriores","acrescentada","eventos")):
             raise ValueError("Quadro de eventos incompatível.")
         reference = int(doc["referencia"])
+    elif kind == "ifs":
+        forecasts = doc["quadros"]
+        if len(forecasts) < 25 or any(
+            a["hora"] >= b["hora"] for a, b in zip(forecasts, forecasts[1:])
+        ):
+            raise ValueError("Sequência de previsão IFS incompleta ou desordenada.")
+        reference = int(doc["rodada"])
+    elif kind == "gwis":
+        if len(doc["previsao"]) < 3 or not doc["historico"] or not doc["grade"]["pesos"]:
+            raise ValueError("Arquivo GWIS incompleto.")
+        reference = int(datetime.fromisoformat(doc["referencia"]).replace(tzinfo=timezone.utc).timestamp())
     else:
         products = doc["produtos"]
         for product in ("observado","RF0"):
@@ -60,7 +71,7 @@ def publish(kind,path,meta):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tipo",choices=("eventos","inpe"))
+    parser.add_argument("tipo",choices=("eventos","inpe","ifs","gwis"))
     parser.add_argument("arquivo",type=Path)
     parser.add_argument("--publicar",action="store_true")
     args = parser.parse_args()

@@ -71,3 +71,51 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
         run: python3 acervo/publicar-analise-kv.py inpe "$RUNNER_TEMP/meteo/inpe.json" --publicar
+  previsao:
+    if: github.ref == 'refs/heads/validacao/analises-na-nuvem' && vars.PUBLICAR_ANALISES_HOMOLOGACAO == '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        fonte: [ifs, gwis]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar dependências
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install 'shapely>=2.1,<3' 'pyproj>=3.6,<4' 'numpy>=1.26,<3' Pillow eccodes
+      - name: Coletar, validar e gravar na homologação
+        env:
+          FONTE: ${{ matrix.fonte }}
+        run: |
+          set -eu
+          py=.venv/bin/python
+          pasta="$RUNNER_TEMP/previsao"
+          mkdir -p "$pasta"
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values"
+          ler_kv() {
+            printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
+              curl --config - --fail --silent --show-error --max-time 120 "$base/$1" --output "$2"
+          }
+          if [[ "$FONTE" == gwis ]]; then
+            ler_kv 'homologacao%3Aanalises%3Agwis' "$pasta/anterior.gz" ||
+              ler_kv 'homologacao%3Aanalises%3Agwis-base' "$pasta/anterior.gz"
+            gzip -dc "$pasta/anterior.gz" > "$pasta/anterior.json"
+            "$py" acervo/atualizar-gwis.py "$pasta/cache" "$pasta/anterior.json" "$pasta/gwis.json" --revalidar
+            gzip -n "$pasta/gwis.json"
+            "$py" acervo/publicar-analise-kv.py gwis "$pasta/gwis.json.gz" --publicar
+          else
+            ler_kv 'homologacao%3Aboletins%3Ainsumos' "$pasta/insumos.zip"
+            unzip -p "$pasta/insumos.zip" territorial-fontes/recorte.geojson > "$pasta/recorte.geojson"
+            rodada=$("$py" acervo/rodada-ifs.py)
+            "$py" acervo/coletar-ifs.py "$rodada" "$pasta/cache" --conexoes 2
+            "$py" acervo/coletar-ifs.py "$rodada" "$pasta/cache" --probabilidade ||
+              echo 'Previsão probabilística indisponível nesta rodada.'
+            "$py" acervo/preparar-ifs.py "$pasta/cache/$rodada" "$pasta/recorte.geojson" "$pasta/ifs.json"
+            "$py" acervo/publicar-analise-kv.py ifs "$pasta/ifs.json" --publicar
+          fi
