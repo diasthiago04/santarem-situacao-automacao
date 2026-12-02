@@ -2,7 +2,6 @@ name: Validar geração de boletins na nuvem
 on:
   push:
     branches: [validacao/boletins-na-nuvem]
-    paths: ['.github/workflows/validar-boletins-nuvem.yml']
   workflow_dispatch:
 permissions:
   contents: read
