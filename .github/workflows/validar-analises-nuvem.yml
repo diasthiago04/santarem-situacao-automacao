@@ -45,6 +45,11 @@ jobs:
           ler_kv 'homologacao%3Aboletins%3Ainsumos' "$RUNNER_TEMP/insumos.zip"
           unzip -q "$RUNNER_TEMP/insumos.zip" -d "$PAINEL_DADOS"
           ler_kv 'homologacao%3Aanalises%3Ainpe' "$PAINEL_DADOS/homologacao-assets/meteorologia/inpe.json"
+          if ler_kv 'homologacao%3Aanalises%3Aifs' "$RUNNER_TEMP/ifs.json"; then
+            mv "$RUNNER_TEMP/ifs.json" "$PAINEL_DADOS/homologacao-assets/meteorologia/ifs.json"
+          else
+            echo 'IFS não disponível no KV. O boletim indica a ausência de previsão quando não há rodada válida.'
+          fi
           .venv/bin/python homologacao/publicar-boletins-kv.py existentes "$PAINEL_DADOS"
       - name: Gerar e verificar os boletins
         run: .venv/bin/python -B homologacao/gerar-boletins-operacionais.py
