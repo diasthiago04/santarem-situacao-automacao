@@ -1,0 +1,46 @@
+name: Validar análises na nuvem
+on:
+  push:
+    branches: [validacao/analises-na-nuvem]
+    paths: ['.github/workflows/validar-analises-nuvem.yml', 'acervo/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validar-analises-nuvem
+  cancel-in-progress: false
+env:
+  TZ: America/Belem
+  LC_ALL: C.UTF-8
+jobs:
+  eventos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar dependências
+        run: python3 -m venv .venv && .venv/bin/pip install 'shapely>=2.1,<3' 'pyproj>=3.6,<4'
+      - name: Preparar arquivos públicos
+        run: |
+          .venv/bin/python acervo/preparar-ensaio-nuvem.py "$RUNNER_TEMP/ensaio"
+      - name: Reconstruir e validar acervo causal
+        run: |
+          pasta="$RUNNER_TEMP/ensaio"
+          .venv/bin/python acervo/exportar-causal.py acervo/focos-base.csv.gz "$pasta/diarios" "$pasta/captura" "$pasta/eventos"
+          .venv/bin/python acervo/validar-causal.py "$pasta/eventos"
+  meteorologia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar GDAL e dependências
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gdal python3-numpy
+      - name: Validar coleta de meteorologia e risco do INPE
+        run: |
+          pasta="$RUNNER_TEMP/meteo"
+          mkdir -p "$pasta"
+          unzip -p dados-coleta.zip dados/recorte.geojson > "$pasta/recorte.geojson"
+          /usr/bin/python3 acervo/coletar-inpe-meteo.py "$pasta/cache" "$pasta/recorte.geojson" "$pasta/inpe.json"
+          /usr/bin/python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["produtos"]; assert p.get("observado") and p.get("RF0"); print(len(p),"produtos")' "$pasta/inpe.json"
