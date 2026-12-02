@@ -80,6 +80,7 @@ def publish_current(archive):
     if candidate.stat().st_size > 25 * 1024 * 1024:
         raise ValueError("Quadro de eventos excede o limite do Cloudflare.")
     for folder in (LOCAL/"eventos-causais", ASSETS/"eventos-causais"):
+        folder.mkdir(parents=True, exist_ok=True)
         target = folder/"atual.json.gz"
         staged = folder/".atual.tmp"
         shutil.copyfile(candidate,staged)
