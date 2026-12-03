@@ -93,8 +93,12 @@ def run(auto_now, offline=False, only_daily=False):
     yesterday = day-timedelta(days=1)
     due = [(yesterday,(0,24),midnight+timedelta(minutes=11))]
     if not only_daily:
-        for hour in (12,18):
-            due.append((day,(hour-6,hour),midnight+timedelta(hours=hour,minutes=11)))
+        for report_day in (yesterday, day):
+            start = datetime.combine(report_day, datetime.min.time(), TZ)
+            for hour in (12,18):
+                scheduled = start + timedelta(hours=hour,minutes=11)
+                if auto_now - scheduled <= timedelta(hours=24):
+                    due.append((report_day,(hour-6,hour),scheduled))
     jobs = []
     marker = LOCAL / "boletins-ja-publicados.json"
     published = set(json.loads(marker.read_text(encoding="utf-8"))) if marker.is_file() else set()
