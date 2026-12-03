@@ -3,6 +3,7 @@ import argparse
 from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
+import shutil
 import subprocess
 from zipfile import ZipFile
 
@@ -17,6 +18,7 @@ def download(url, target):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("destino", type=Path)
+    parser.add_argument("--snapshot", type=Path)
     args = parser.parse_args()
     snapshot = args.destino / "captura" / "snapshot.json"
     snapshot.parent.mkdir(parents=True, exist_ok=True)
@@ -24,7 +26,10 @@ def main():
     daily.mkdir(exist_ok=True)
     with ZipFile(ROOT/"acervo/site-base.zip") as archive:
         (snapshot.parent/"camadas.js").write_bytes(archive.read("camadas.js"))
-    download(PAGES+"/api/situacao", snapshot)
+    if args.snapshot:
+        shutil.copyfile(args.snapshot, snapshot)
+    else:
+        download(PAGES+"/api/situacao", snapshot)
     focos = json.loads(snapshot.read_text(encoding="utf-8"))["focos"]
     end = datetime.fromisoformat(focos["lote"]).astimezone(timezone.utc).date()
     if not isinstance(focos["pontos"], list) or not focos["pontos"]:
