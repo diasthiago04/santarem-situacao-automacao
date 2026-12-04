@@ -34,7 +34,7 @@ jobs:
       - name: Reconstruir e validar acervo causal
         run: |
           pasta="$RUNNER_TEMP/ensaio"
-          .venv/bin/python acervo/exportar-causal.py acervo/focos-base.csv.gz "$pasta/diarios" "$pasta/captura" "$pasta/eventos"
+          .venv/bin/python acervo/exportar-causal.py acervo/focos-base.csv.gz "$pasta/diarios" "$pasta/captura" "$pasta/eventos" --exportar-focos
           .venv/bin/python acervo/validar-causal.py "$pasta/eventos"
           .venv/bin/python acervo/compactar-eventos-atuais.py "$pasta/eventos" "$pasta/atual.json.gz"
           python3 acervo/publicar-analise-kv.py eventos "$pasta/atual.json.gz"

@@ -15,6 +15,7 @@ PREFIX = "evolucao-causal:"
 INDEX = PREFIX + "indice"
 LIMIT = 25 * 1024 * 1024
 BATCH = 30 * 1024 * 1024
+FOCUS_START = date(2026, 11, 29).isoformat()
 
 
 def package(directory, previous):
@@ -29,8 +30,21 @@ def package(directory, previous):
         f"{subdir}/{day}.json"
         for day in days for subdir in ("ativos", "evolucao", "perimetros")
     ]
+    focus_days = json.loads((directory / "focos-dias.json").read_bytes())
+    counts = json.loads((directory / "focos-contagens.json").read_bytes())
+    classes = json.loads((directory / "focos-classes.json").read_bytes())
+    if focus_days != [day for day in days if day >= FOCUS_START]:
+        raise ValueError("Acervo de focos não cobre o mesmo corte da série diária.")
+    for day in focus_days:
+        rows = json.loads((directory / "focos" / f"{day}.json").read_bytes())
+        if counts[day] != len(rows) or classes[day] != [sum(row[4] == i for row in rows) for i in range(4)]:
+            raise ValueError(f"Contagem de focos incompatível em {day}.")
+    paths += ["focos-dias.json", "focos-contagens.json", "focos-classes.json"]
+    paths += [f"focos/{day}.json" for day in focus_days]
     index = {"referencia": situation["referencia"], "ate": days[-1], "arquivos": {}}
-    if previous and index["referencia"] <= previous["referencia"]:
+    if previous and (index["referencia"] < previous["referencia"] or
+                     (index["referencia"] == previous["referencia"] and
+                      "focos-dias.json" in previous["arquivos"])):
         return None, {}
     known = set(previous["arquivos"].values()) if previous else set()
     objects = {}
