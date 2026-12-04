@@ -1,121 +1,46 @@
-name: Atualizar acervo diário de eventos
+name: Redirecionar o endereço legado da Operação Pará Oeste
 on:
   workflow_dispatch:
     inputs:
-      destino:
-        description: "Validar, publicar em teste ou publicar em produção"
-        type: choice
-        options: [validar, teste, producao, promover]
-        default: validar
-  schedule:
-    - cron: '44 14 * * *'
+      confirmar:
+        description: Confirmar que a Evolução diária já foi validada no painel protegido
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
 concurrency:
   group: santarem-acervo-pages
   cancel-in-progress: false
-permissions:
-  contents: read
 jobs:
-  reconstruir:
-    if: (github.event_name == 'workflow_dispatch' && inputs.destino != 'promover') || (github.event_name == 'schedule' && vars.PAGES_ACERVO_ATIVO == '1')
+  redirecionar:
+    if: github.ref == 'refs/heads/main' && inputs.confirmar
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      LC_ALL: C.UTF-8
-      TZ: America/Belem
-      PAGES_PROJECT: operacaoparaoeste
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: 'release'
-          use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          working-directory: acervo
-          install-pandoc: false
-      - uses: actions/cache@v4
-        with:
-          path: .inpe-cache
-          key: inpe-acervo-v1-${{ github.run_id }}
-          restore-keys: inpe-acervo-v1-
-      - name: Preparar os dados oficiais do INPE
-        run: python3 acervo/inpe.py --seed acervo/focos-base.csv.gz
-      - name: Reconstruir eventos e exportar séries
-        run: |
-          mkdir -p .publicacao .acervo-run/recorte
-          unzip -q acervo/site-base.zip -d .publicacao
-          cp territorial-site/* .publicacao/
-          unzip -q acervo/area_interesse_santarem_pa.zip -d .acervo-run/recorte
-          shp="$(find .acervo-run/recorte -name '*.shp' -type f -print -quit)"
-          test -n "$shp"
-          unzip -p dados-coleta.zip dados/recorte.geojson > .acervo-run/zonas.geojson
-          fim="$(cat .acervo-run/data-final.txt)"
-          Rscript acervo/exportar-eventos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios .acervo-run/zonas.geojson
-          Rscript acervo/exportar-focos.R .acervo-run/mensais .publicacao "$shp" "$fim" .acervo-run/diarios .acervo-run/zonas.geojson
-          python3 acervo/validar.py .publicacao "$fim" .acervo-run/origem-sha256.txt
-      - name: Determinar destino
-        id: destino
-        env:
-          DESTINO: ${{ inputs.destino }}
-          EVENTO: ${{ github.event_name }}
-        run: |
-          case "${EVENTO}:${DESTINO}" in
-            schedule:*|workflow_dispatch:producao) echo 'branch=main' >> "$GITHUB_OUTPUT" ;;
-            workflow_dispatch:teste) echo 'branch=teste-acervo' >> "$GITHUB_OUTPUT" ;;
-          esac
-      - name: Publicar no Cloudflare Pages
-        if: steps.destino.outputs.branch != ''
+      - name: Redirecionar o alias de teste do Pages
         uses: cloudflare/wrangler-action@v4
         with:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
-          command: pages deploy .publicacao --project-name=${{ env.PAGES_PROJECT }} --branch=${{ steps.destino.outputs.branch }}
-      - name: Verificar produção
-        if: steps.destino.outputs.branch == 'main'
-        run: |
-          fim="$(cat .acervo-run/data-final.txt)"
-          for i in 1 2 3 4 5 6; do
-            if curl -fsS --max-time 15 "https://$PAGES_PROJECT.pages.dev/acervo-status.json?run=$GITHUB_RUN_ID" -o .acervo-run/online.json &&
-               python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["ate"] != sys.argv[2])' .acervo-run/online.json "$fim"; then
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "A data esperada ainda nao apareceu no dominio de producao." >&2
-          exit 1
-
-
-
-
-
-
-
-  promover:
-    if: github.event_name == 'workflow_dispatch' && inputs.destino == 'promover'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Recuperar os arquivos da prévia validada
-        run: |
-          mkdir -p .publicacao .acervo-run
-          unzip -q acervo/site-base.zip -d .publicacao
-          cp territorial-site/* .publicacao/
-          python3 acervo/promover.py .publicacao .acervo-run
-          python3 acervo/validar.py .publicacao "$(cat .acervo-run/data-final.txt)" .acervo-run/origem-sha256.txt
-      - name: Publicar no Cloudflare Pages
+          command: pages deploy acervo/redirecionamento-legado --project-name=operacaoparaoeste --branch=teste-acervo
+      - name: Publicar apenas o redirecionamento no endereço antigo
         uses: cloudflare/wrangler-action@v4
         with:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
-          command: pages deploy .publicacao --project-name=operacaoparaoeste --branch=main
-      - name: Verificar as séries em produção
+          command: pages deploy acervo/redirecionamento-legado --project-name=operacaoparaoeste --branch=main
+      - name: Verificar as rotas sem sessão e a entrada protegida
         run: |
-          for i in 1 2 3 4 5 6; do
-            if curl -fsS --max-time 15 "https://operacaoparaoeste.pages.dev/eventos-diarios.json?run=$GITHUB_RUN_ID" -o .acervo-run/online.json &&
-               cmp -s .publicacao/eventos-diarios.json .acervo-run/online.json; then
-              exit 0
-            fi
-            sleep 10
+          set -eu
+          painel='https://painel-oeste.dias93thiago.workers.dev'
+          for legado in 'https://operacaoparaoeste.pages.dev' 'https://teste-acervo.operacaoparaoeste.pages.dev'; do
+            for caminho in / /api/situacao /snapshot.json /eventos-diarios.json; do
+              curl --silent --show-error --max-time 20 --retry 3 --retry-delay 5 \
+                --output /dev/null --write-out '%{http_code} %{redirect_url}\n' "$legado$caminho" |
+                grep -Fx "302 $painel/"
+            done
           done
-          exit 1
+          curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}\n' \
+            "$painel/api/situacao" | grep -Fx '401'
