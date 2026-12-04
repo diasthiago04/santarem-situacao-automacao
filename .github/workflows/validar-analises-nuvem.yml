@@ -45,6 +45,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
         run: python3 acervo/publicar-analise-kv.py eventos "$RUNNER_TEMP/ensaio/atual.json.gz" --publicar
+      - name: Publicar a série diária no KV privado
+        if: github.ref == 'refs/heads/validacao/analises-na-nuvem' && vars.PUBLICAR_ANALISES_HOMOLOGACAO == '1'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+        run: python3 acervo/publicar-evolucao-kv.py "$RUNNER_TEMP/ensaio/eventos" --publicar
   meteorologia:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
